@@ -63,6 +63,7 @@ jobs:
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "release=ds-parity-$tag" >> $env:GITHUB_OUTPUT
           Write-Host "Upstream tag: $tag"
+          exit 0
 
       - name: Check whether this release already exists
         id: exists
@@ -74,13 +75,17 @@ jobs:
           $force = "${{ inputs.force }}" -eq 'true'
           $exists = $false
           & gh release view $rel --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -eq 0) { $exists = $true }
+          $exists = ($LASTEXITCODE -eq 0)
+          $global:LASTEXITCODE = 0
           if ($exists -and -not $force) {
             Write-Host "Release $rel already exists. Skipping (use force=true to rebuild)."
             "skip=true" >> $env:GITHUB_OUTPUT
           } else {
             "skip=false" >> $env:GITHUB_OUTPUT
           }
+          # GitHub 的 pwsh 包装器会把最后一个外部命令的退出码当作本步骤退出码。
+          # gh release view 在“还没有 Release”时返回 1，这里显式以 0 结束，避免误判失败。
+          exit 0
 
       - name: Clone upstream at tag and apply the DualSense parity patch
         if: steps.exists.outputs.skip != 'true'
